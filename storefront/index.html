@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoltEdge Electronics demo shop</title>
+<meta name="description" content="A demo electronics shop for an order automation project. No payment is taken and nothing is delivered.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://rvimjtnwhwvnzclxvgvc.supabase.co; img-src 'self' https: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#shop">Skip to products</a>
+<p class="notice"><strong>Demo shop.</strong> This is a portfolio project. No payment is taken and nothing is delivered.</p>
+
+<header class="bar">
+  <a class="brand" href="#top"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#2746E8"/><path d="M18.500 4 8 18h7l-2 10 11-14h-7z" fill="#FFB81C"/></svg>VoltEdge</a>
+  <nav aria-label="Product categories"><ul id="categories"></ul></nav>
+  <button class="basket-button" id="open-basket" type="button">Basket <span id="basket-count" class="count">0</span></button>
+</header>
+
+<main id="top">
+  <section class="offer">
+    <div class="offer-text">
+      <h1>Spend ₦500,000 or more and get 5% back</h1>
+      <p>The 5% comes as VoltEdge store credit. It stays pending until we have confirmed your payment.</p>
+      <a class="button" href="#shop">Browse products</a>
+    </div>
+    <div class="offer-art" aria-hidden="true">
+      <img src="images/products/samsung-55-4k-tv.svg" alt=""><img src="images/products/sony-wh-1000xm5.svg" alt=""><img src="images/products/dualsense-controller.svg" alt="">
+    </div>
+  </section>
+  <div id="shop" tabindex="-1" aria-live="polite"><p class="state">Loading products…</p></div>
+</main>
+
+<footer>
+  <p>VoltEdge Electronics is a fictional shop. Prices and stock are simulated, and product names belong to their owners.</p>
+  <p>Orders placed here are saved so the project's automation can process them. Please use test details and an email address you own.</p>
+</footer>
+
+<dialog id="basket" aria-labelledby="basket-title">
+  <div class="basket-head"><h2 id="basket-title" tabindex="-1">Your basket</h2><button class="close" id="close-basket" type="button">Close</button></div>
+  <div id="basket-body"></div>
+</dialog>
+<div id="announce" class="visually-hidden" role="status"></div>
+<noscript><p class="state">This shop needs JavaScript to show products and take orders.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
