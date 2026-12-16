@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { createAccount } from './account.js';
 
 // Used only for the basket preview. The database works out the real total and bonus.
 const BONUS_FROM = 500000, BONUS_RATE = 0.05, MAX_QTY = 20, LOW_STOCK = 10;
@@ -16,14 +17,26 @@ const el = (tag, props = {}, ...children) => {
 };
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
-let products = [], basket = new Map(), details = { name: '', email: '', phone: '' }, requestId = null, sending = false, receipt = null;
+let who = '', products = [], basket = new Map(), details = { name: '', email: '', phone: '' }, requestId = null, sending = false, receipt = null, useCredit = false;
 
+// A signed-in customer's requests carry their own sign-in, so the database knows who is asking.
 async function api(path, options = {}) {
-  const reply = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...options, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000) });
+  const token = await account.token();
+  const reply = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...options, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(15000) });
   const body = await reply.json().catch(() => null);
   if (!reply.ok) throw Object.assign(new Error(body?.message ?? 'Request failed'), { shown: body?.code === 'P0001' });
   return body;
 }
+
+const account = createAccount({ el, naira, $, say: text => say(text), api, closeOther: () => $('basket').close(), url: SUPABASE_URL, key: SUPABASE_KEY, onChange: me => {
+  const now = me ? `${me.email} ${me.credit_ngn}` : '';
+  if (now === who) return;   // nothing that affects the basket has changed
+  who = now;
+  if (me) details = { name: details.name || me.name, email: me.email, phone: details.phone || me.phone };
+  else details.email = '';
+  useCredit = false; requestId = null;
+  if ($('basket').open && !sending) drawBasket();
+} });
 
 // Products
 async function load() {
@@ -54,6 +67,7 @@ function card(p) {
 // Basket
 const say = text => { $('announce').textContent = ''; setTimeout(() => { $('announce').textContent = text; }, 50); };
 const lines = () => products.filter(p => basket.has(p.id)).map(p => ({ ...p, quantity: basket.get(p.id) }));
+const credit = () => useCredit ? Math.min(account.me?.credit_ngn ?? 0, total()) : 0;
 const total = () => lines().reduce((sum, l) => sum + l.price_ngn * l.quantity, 0);
 
 function change(id, by) {
@@ -97,8 +111,22 @@ function drawBasket() {
       el('button', { type: 'button', className: 'step', id: 'more-' + l.id, 'aria-label': `One more ${l.name}`, onclick: () => change(l.id, 1), disabled: sending || l.quantity >= MAX_QTY }, '+'),
       el('button', { type: 'button', className: 'link', 'aria-label': `Remove ${l.name}`, onclick: () => { change(l.id, -MAX_QTY); say(`${l.name} removed.`); $('basket-title').focus(); }, disabled: sending }, 'Remove')),
     l.quantity > l.stock ? el('p', { className: 'warn' }, `We have ${l.stock} in stock. You can still order ${l.quantity}, and our team will check before confirming.`) : null));
-  body.replaceChildren(...rows, el('p', { className: 'total' }, 'Total ', el('b', {}, naira(total()))), meter(total()), form());
+  const due = total() - credit();
+  body.replaceChildren(...rows,
+    ...(credit() ? [el('p', { className: 'sum-row' }, 'Total ', el('b', {}, naira(total()))), el('p', { className: 'sum-row' }, 'Store credit ', el('b', {}, '−' + naira(credit())))] : []),
+    el('p', { className: 'total' }, credit() ? 'To pay ' : 'Total ', el('b', {}, naira(due))), meter(due), creditChoice(), form());
   if (focused && $(focused)) $(focused).focus();
+}
+
+function creditChoice() {
+  if (!account.ready) return '';
+  if (!account.me) return el('p', { className: 'ask' }, 'Have store credit? ', el('button', { type: 'button', className: 'text-button', disabled: sending, onclick: () => { $('basket').close(); account.open(); } }, 'Sign in to use it'));
+  const have = account.me.credit_ngn;
+  if (!have) return '';
+  const amount = Math.min(have, total());
+  return el('label', { className: 'choice' },
+    el('input', { type: 'checkbox', id: 'use-credit', checked: useCredit, disabled: sending, onchange: e => { useCredit = e.target.checked; requestId = null; drawBasket(); } }),
+    el('span', {}, el('strong', {}, `Use ${naira(amount)} of store credit`), `You have ${naira(have)}. Leave this unticked to keep it for later.`));
 }
 
 // Checkout
@@ -111,8 +139,8 @@ const FIELDS = [
 function form() {
   const node = el('form', { noValidate: true, onsubmit: submit }, el('h3', {}, 'Your details'),
     ...FIELDS.map(([key, label, type, auto]) => el('div', { className: 'field' }, el('label', { htmlFor: key }, label),
-      el('input', { id: key, name: key, type, autocomplete: auto, value: details[key], maxLength: key === 'email' ? 254 : 100, disabled: sending, 'aria-describedby': key + '-error', oninput: e => { details[key] = e.target.value; requestId = null; } }),
-      key === 'email' ? el('p', { className: 'hint' }, 'Use an address you own. Your confirmation goes here.') : null,
+      el('input', { id: key, name: key, type, autocomplete: auto, value: details[key], maxLength: key === 'email' ? 254 : 100, disabled: sending, readOnly: key === 'email' && Boolean(account.me), 'aria-describedby': key + '-error', oninput: e => { details[key] = e.target.value; requestId = null; } }),
+      key === 'email' ? el('p', { className: 'hint' }, account.me ? 'You are signed in with this address.' : 'Use an address you own. Your confirmation goes here.') : null,
       el('p', { className: 'error', id: key + '-error' }))),
     el('p', { className: 'error', id: 'form-error', role: 'alert' }),
     el('button', { className: 'button', type: 'submit', id: 'place', disabled: sending }, sending ? 'Placing order…' : 'Place order'),
@@ -135,8 +163,9 @@ async function submit(event) {
   sending = true; drawBasket();
   try {
     const bought = lines();
-    const saved = await api('rpc/place_order', { method: 'POST', body: JSON.stringify({ p_request_id: requestId, p_name: details.name, p_email: details.email, p_phone: details.phone, p_items: bought.map(l => ({ product_id: l.id, quantity: l.quantity })) }) });
+    const saved = await api('rpc/place_order', { method: 'POST', body: JSON.stringify({ p_request_id: requestId, p_name: details.name, p_email: details.email, p_phone: details.phone, p_items: bought.map(l => ({ product_id: l.id, quantity: l.quantity })), p_use_credit: useCredit }) });
     receipt = { ...saved, bought, email: details.email.trim() };
+    useCredit = false; account.refresh();
     basket.clear(); store.set('voltedge-basket', []); requestId = null; sending = false;
     refresh(); $('basket').scrollTop = 0; $('basket-title').focus(); say('Order received.');
   } catch (error) {
@@ -149,12 +178,14 @@ async function submit(event) {
 function done() {
   const row = (a, b) => el('div', {}, el('dt', {}, a), el('dd', {}, b));
   return el('div', { className: 'done' },
-    el('p', {}, 'Thank you. Your order is saved and waiting for payment to be confirmed.'),
+    el('p', {}, receipt.amount_due_ngn === 0 ? 'Thank you. Your order is saved. Your store credit covers it, and our team will confirm it.' : 'Thank you. Your order is saved and waiting for payment to be confirmed.'),
     el('div', { className: 'ref' }, 'Order reference', el('b', {}, receipt.reference)),
-    el('dl', {}, ...receipt.bought.map(l => row(`${l.quantity} × ${l.name}`, naira(l.price_ngn * l.quantity))), row('Total', naira(receipt.total_ngn)), row('Payment', 'Pending'),
-      receipt.bonus_ngn > 0 ? row('Store credit', `${naira(receipt.bonus_ngn)}, pending`) : null),
+    el('dl', {}, ...receipt.bought.map(l => row(`${l.quantity} × ${l.name}`, naira(l.price_ngn * l.quantity))), row('Total', naira(receipt.total_ngn)),
+      ...(receipt.credit_used_ngn > 0 ? [row('Store credit used', '−' + naira(receipt.credit_used_ngn)), row('To pay', naira(receipt.amount_due_ngn))] : []), row('Payment', receipt.amount_due_ngn === 0 ? 'Nothing to pay' : 'Pending'),
+      receipt.bonus_ngn > 0 ? row('Store credit earned', `${naira(receipt.bonus_ngn)}, pending`) : null),
     el('p', {}, `We will email the details to ${receipt.email}.`),
     receipt.bonus_ngn > 0 ? el('p', {}, 'Your store credit becomes active only after your payment is confirmed.') : null,
+    receipt.bonus_ngn > 0 && account.ready && !account.me ? el('p', {}, 'To use it on a later order, ', el('button', { type: 'button', className: 'text-button', onclick: () => { const { email } = receipt; $('basket').close(); account.open('join', email); } }, 'create an account'), ' with this email address.') : null,
     el('button', { className: 'button', type: 'button', onclick: () => $('basket').close() }, 'Continue shopping'));
 }
 
@@ -163,3 +194,4 @@ $('close-basket').onclick = () => $('basket').close();
 $('basket').onclick = e => { if (e.target === $('basket')) $('basket').close(); };
 $('basket').onclose = () => { receipt = null; };
 load();
+account.start();

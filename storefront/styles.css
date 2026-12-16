@@ -23,6 +23,8 @@ button { cursor: pointer; }
 .button:hover, .basket-button:hover { background: #1B35BD; }
 .button:disabled { background: var(--soft); cursor: wait; }
 .basket-button { padding: 9px 14px; white-space: nowrap; }
+.account-button { border: 0; background: none; padding: 9px 4px; font-weight: 600; white-space: nowrap; }
+.account-button:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .count { display: inline-block; min-width: 24px; margin-left: 4px; padding: 0 6px; border-radius: 12px; background: var(--yellow); color: var(--ink); text-align: center; }
 
 .offer { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 24px; background: var(--yellow); padding: 40px var(--pad) 0; overflow: hidden; }
@@ -59,7 +61,7 @@ dialog[open] { animation: slide .22s ease-out; } @keyframes slide { from { trans
 .basket-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 16px 24px; border-bottom: 1px solid var(--line); }
 .basket-head h2 { font-size: 1.5rem; letter-spacing: -.02em; } .basket-head h2:focus { outline: 0; }
 .close, .link { border: 0; background: none; padding: 8px; text-decoration: underline; text-underline-offset: 4px; }
-#basket-body { padding: 20px 24px 32px; }
+#basket-body, #account-body { padding: 20px 24px 32px; }
 .line { display: grid; grid-template-columns: 76px 1fr auto; gap: 4px 14px; align-items: start; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .line img { grid-row: span 2; width: 76px; border-radius: 4px 4px 12px 4px; padding: 5px; }
 .line strong { font-weight: 600; line-height: 1.3; } .line .sum { font-weight: 700; white-space: nowrap; }
@@ -77,11 +79,22 @@ input { width: 100%; padding: 11px 12px; border: 1px solid var(--soft); border-r
 form .button { width: 100%; margin-top: 6px; padding: 14px; font-size: 1.125rem; } form .after { margin-top: 10px; text-align: center; }
 .ref { background: var(--sky); border-radius: 4px 4px 24px 4px; padding: 18px 20px; margin: 16px 0 20px; } .ref b { display: block; font-size: 1.75rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
 dl { margin: 0 0 20px; } dl div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); } dt { color: var(--soft); } dd { margin: 0; font-weight: 600; text-align: right; }
+
+.sum-row { display: flex; justify-content: space-between; margin-bottom: 6px; } .sum-row b { font-weight: 600; }
+.choice { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; border: 1px solid var(--soft); border-radius: 8px; padding: 12px 14px; margin: 0 0 20px; cursor: pointer; }
+.choice input { width: 22px; height: 22px; flex: none; margin: 2px 0 0; accent-color: var(--blue); } .choice strong { display: block; font-weight: 600; }
+.ask { margin: 0 0 20px; } .text-button { border: 0; background: none; padding: 4px 0; font-weight: 600; color: var(--blue); text-decoration: underline; text-underline-offset: 4px; }
+input[readonly] { background: #EEF1FA; }
+.switch { margin-top: 18px; } .switch p + p { margin-top: 6px; } .lead { margin-bottom: 18px; }
+.credit { background: var(--yellow); border-radius: 4px 4px 28px 4px; padding: 18px 20px; margin-bottom: 24px; } .credit b { display: block; font-size: 2.25rem; line-height: 1.15; letter-spacing: -.03em; }
+#account-body h3 { font-size: 1.25rem; margin-bottom: 4px; }
+.past { padding: 16px 0; border-bottom: 1px solid var(--line); } .past-top { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; } .past p { color: var(--soft); font-size: 1rem; } .past .state-now { color: var(--ink); }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; } .foot span { overflow-wrap: anywhere; color: var(--soft); font-size: 1rem; }
 .done p + p { margin-top: 10px; } .done .button { margin-top: 22px; }
 
 @media (max-width: 820px) {
   html { scroll-padding-top: 124px; }
-  .bar { flex-wrap: wrap; gap: 6px 16px; padding-bottom: 4px; justify-content: space-between; } .bar nav { order: 3; flex: 0 0 100%; margin: 0 -10px; }
+  .bar { flex-wrap: wrap; gap: 6px 14px; padding-bottom: 4px; } .brand { margin-right: auto; } .bar nav { order: 3; flex: 0 0 100%; margin: 0 -10px; }
 }
 @media (max-width: 620px) {
   .offer { grid-template-columns: 1fr; padding-top: 28px; gap: 0; } .offer-text { padding-bottom: 20px; } .offer-art img:nth-child(1) { top: -6%; }
