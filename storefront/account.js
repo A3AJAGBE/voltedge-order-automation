@@ -13,7 +13,7 @@ const ERRORS = {
 
 export function createAccount({ el, naira, $, say, api, closeOther, url, key, onChange }) {
   const client = globalThis.supabase?.createClient(url, key)?.auth;
-  let view = 'signin', typed = '', session = null, failed = false;
+  let view = 'signin', typed = '', typedName = '', session = null, failed = false;
   const account = { me: null, ready: Boolean(client), token: async () => client ? (await client.getSession()).data.session?.access_token : null, refresh, open, start };
   const home = () => location.origin + location.pathname;
 
@@ -33,7 +33,7 @@ export function createAccount({ el, naira, $, say, api, closeOther, url, key, on
   async function refresh() {
     failed = false;
     if (session) {
-      try { account.me = await api('rpc/my_account', { method: 'POST', body: '{}' }); account.me.name ??= ''; account.me.phone ??= ''; } catch { failed = true; account.me = null; }
+      try { account.me = await api('rpc/my_account', { method: 'POST', body: '{}' }); account.me.name ??= session.user.user_metadata?.name ?? ''; account.me.phone ??= ''; } catch { failed = true; account.me = null; }
     } else account.me = null;
     $('open-account').textContent = session ? 'Account' : 'Sign in';
     onChange(account.me);
@@ -46,9 +46,9 @@ export function createAccount({ el, naira, $, say, api, closeOther, url, key, on
   const text = (label, action) => el('button', { type: 'button', className: 'text-button', onclick: action }, label);
 
   // One form builder for signing in, joining and changing a password.
-  function form({ email, password, button, busy, action }) {
+  function form({ name, email, password, button, busy, action }) {
     const field = (id, label, type, auto, hint) => el('div', { className: 'field' }, el('label', { htmlFor: id }, label),
-      el('input', { id, type, autocomplete: auto, value: type === 'email' ? typed : '', 'aria-describedby': id + '-error', oninput: e => { if (type === 'email') typed = e.target.value; } }),
+      el('input', { id, type, autocomplete: auto, value: type === 'email' ? typed : type === 'text' ? typedName : '', maxLength: type === 'text' ? 60 : 254, 'aria-describedby': id + '-error', oninput: e => { if (type === 'email') typed = e.target.value; if (type === 'text') typedName = e.target.value; } }),
       hint ? el('p', { className: 'hint' }, hint) : null, el('p', { className: 'error', id: id + '-error' }));
     const problem = el('p', { className: 'error', role: 'alert' }), submit = el('button', { className: 'button', type: 'submit' }, button);
     return el('form', { noValidate: true, onsubmit: async event => {
@@ -56,6 +56,8 @@ export function createAccount({ el, naira, $, say, api, closeOther, url, key, on
       if (submit.disabled) return;
       const wrong = [];
       const check = (id, fine, message) => { $(id + '-error').textContent = fine ? '' : message; $(id).setAttribute('aria-invalid', !fine); if (!fine) wrong.push($(id)); };
+      // The greeting in our emails uses this, so it may only hold a name.
+      if (name) check('account-name', /^[\p{L}\p{M}][\p{L}\p{M} '’-]{1,59}$/u.test(typedName.trim()), 'Enter your name using letters only.');
       if (email) check('account-email', /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$/i.test(typed.trim()), 'Enter an email address like name@example.com.');
       if (password) { const v = $('account-password').value; check('account-password', password === 'new' ? v.length >= MIN_PASSWORD : v.length > 0, password === 'new' ? `Use at least ${MIN_PASSWORD} characters.` : 'Enter your password.'); }
       if (wrong.length) return wrong[0].focus();
@@ -67,7 +69,7 @@ export function createAccount({ el, naira, $, say, api, closeOther, url, key, on
       } catch (error) {
         problem.textContent = ERRORS[error.code] ?? 'That did not work. Check your connection and try again.';
       } finally { submit.disabled = false; submit.textContent = button; }
-    } }, email ? field('account-email', 'Email address', 'email', 'username') : null,
+    } }, name ? field('account-name', 'Full name', 'text', 'name') : null, email ? field('account-email', 'Email address', 'email', 'username') : null,
       password ? field('account-password', password === 'new' ? 'New password' : 'Password', 'password', password === 'new' ? 'new-password' : 'current-password', password === 'new' ? `At least ${MIN_PASSWORD} characters. Do not reuse one from another site.` : null) : null,
       problem, submit);
   }
@@ -79,7 +81,7 @@ export function createAccount({ el, naira, $, say, api, closeOther, url, key, on
       el('div', { className: 'switch' }, el('p', {}, 'New here? ', text('Create an account', () => go('join'))), el('p', {}, text('I forgot my password', () => go('forgot')))) ]],
     join: ['Create an account', () => [
       el('p', { className: 'lead' }, 'An account lets you see your orders and use your store credit. Use the email address you order with, and credit from earlier orders will be there too.'),
-      form({ email: true, password: 'new', button: 'Create account', busy: 'Creating account…', action: then((email, password) => client.signUp({ email, password, options: { emailRedirectTo: home() } }), () => go('sent')) }),
+      form({ name: true, email: true, password: 'new', button: 'Create account', busy: 'Creating account…', action: then((email, password) => client.signUp({ email, password, options: { emailRedirectTo: home(), data: { name: typedName.trim(), first_name: typedName.trim().split(/\s+/)[0] } } }), () => go('sent')) }),
       el('p', { className: 'switch' }, 'Already have an account? ', text('Sign in', () => go('signin'))) ]],
     sent: ['Check your email', () => [
       el('p', { className: 'lead' }, `We have sent a link to ${typed.trim()}. Open it to confirm the address is yours, and your account will be ready.`),

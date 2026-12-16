@@ -47,6 +47,7 @@ HTML, CSS and JavaScript, Supabase (Postgres and Auth), n8n, Slack and GitHub Pa
 ## Files
 
 - `storefront/`: the website and product illustrations
+- `email-templates/`: the sign-up and password emails, pasted into Supabase Auth
 - `database/`: the SQL for tables, rules and products, numbered in the order to run them
 
 ## Set up your own copy
