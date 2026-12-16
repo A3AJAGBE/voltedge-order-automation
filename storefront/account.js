@@ -33,7 +33,7 @@ export function createAccount({ el, naira, $, say, api, closeOther, url, key, on
   async function refresh() {
     failed = false;
     if (session) {
-      try { account.me = await api('rpc/my_account', { method: 'POST', body: '{}' }); account.me.name ??= session.user.user_metadata?.name ?? ''; account.me.phone ??= ''; } catch { failed = true; account.me = null; }
+      try { account.me = await api('rpc/my_account', { method: 'POST', body: '{}' }); account.me.name = session.user.user_metadata?.name || account.me.name || ''; account.me.phone ??= ''; } catch { failed = true; account.me = null; }
     } else account.me = null;
     $('open-account').textContent = session ? 'Account' : 'Sign in';
     onChange(account.me);
